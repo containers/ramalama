@@ -3,8 +3,8 @@ import unittest
 from argparse import Namespace
 from http.client import HTTPException
 from json import JSONDecodeError
-from subprocess import TimeoutExpired
-from unittest.mock import Mock, patch
+from subprocess import CalledProcessError, TimeoutExpired
+from unittest.mock import Mock, call, patch
 
 import pytest
 
@@ -292,6 +292,47 @@ class TestEngine(unittest.TestCase):
         args = Namespace(engine="podman", dryrun=True)
         ramalama.engine.remove_network(args, "ramalama-net-abc")
         mock_run_cmd.assert_not_called()
+
+    @patch('ramalama.engine.inspect', side_effect=CalledProcessError(125, "podman inspect"))
+    @patch('ramalama.engine.run_cmd')
+    def test_stop_container_podman_ignore(self, mock_run_cmd, mock_inspect):
+        # podman inspect fails (exit 125) only when the container does not exist.
+        # --ignore takes no value: "--ignore True" made podman also stop a container named "True".
+        args = Namespace(engine="podman", ignore=True)
+        ramalama.engine.stop_container(args, "ctr")
+        mock_run_cmd.assert_called_once_with(["podman", "stop", "-t=0", "--ignore", "ctr"], ignore_stderr=False)
+
+    @patch('ramalama.engine.inspect', return_value="")
+    @patch('ramalama.engine.run_cmd')
+    def test_stop_container_podman_ignore_remove(self, mock_run_cmd, mock_inspect):
+        # podman inspect returns an empty Pod for an existing container that is not in a pod.
+        args = Namespace(engine="podman", ignore=True)
+        ramalama.engine.stop_container(args, "ctr", remove=True)
+        self.assertEqual(
+            mock_run_cmd.call_args_list,
+            [
+                call(["podman", "stop", "-t=0", "--ignore", "ctr"], ignore_stderr=False),
+                call(["podman", "rm", "--ignore", "ctr"], ignore_stderr=False),
+            ],
+        )
+
+    @patch('ramalama.engine.inspect', side_effect=CalledProcessError(1, "docker inspect"))
+    @patch('ramalama.engine.run_cmd', side_effect=CalledProcessError(1, "docker stop"))
+    def test_stop_container_docker_ignore_missing(self, mock_run_cmd, mock_inspect):
+        # docker inspect fails for every container (Docker has no .Pod), and docker stop exits 1
+        # for a missing one. Docker has no --ignore, so the error is hidden and rm is skipped.
+        args = Namespace(engine="docker", ignore=True)
+        ramalama.engine.stop_container(args, "ctr", remove=True)
+        mock_run_cmd.assert_called_once_with(["docker", "stop", "-t=0", "ctr"], ignore_stderr=True)
+
+    @patch('ramalama.engine.inspect', side_effect=CalledProcessError(125, "podman inspect"))
+    @patch('ramalama.engine.run_cmd', side_effect=CalledProcessError(125, "podman stop"))
+    def test_stop_container_podman_missing_raises(self, mock_run_cmd, mock_inspect):
+        # Without --ignore, podman stop exits 125 for a missing container and the error is raised.
+        args = Namespace(engine="podman", ignore=False)
+        with self.assertRaises(CalledProcessError):
+            ramalama.engine.stop_container(args, "ctr")
+        mock_run_cmd.assert_called_once_with(["podman", "stop", "-t=0", "ctr"], ignore_stderr=False)
 
 
 @pytest.mark.parametrize(
