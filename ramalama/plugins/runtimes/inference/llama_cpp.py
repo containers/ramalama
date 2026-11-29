@@ -834,10 +834,8 @@ class LlamaCppPlugin(LlamaCppCommands, ContainerizedInferenceRuntimePlugin):
         if not models:
             sys.exit("Error: no GGUF models found in the model store. Pull a model first with: ramalama pull <model>")
 
-        if not args.dryrun and not getattr(args, "image", None):
-            config = ActiveConfig()
-            should_pull = False if getattr(args, "generate", None) else config.pull in ["always", "missing", "newer"]
-            args.image = ensure_image(config.engine, accel_image(config), should_pull=should_pull)
+        generate = getattr(args, "generate", None)
+        resolve_accel_container_image(args, should_pull=False if generate else None)
 
         return models, self.handle_subcommand("serve", args)
 
