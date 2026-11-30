@@ -39,8 +39,12 @@ def started_embedder(monkeypatch):
     return cleaned
 
 
-def _start(monkeypatch, dryrun=False):
-    args = Namespace(port="8080", model_args=Namespace(port="8081"), dryrun=dryrun, engine="podman")
+def _start(monkeypatch, dryrun=False, **overrides):
+    # _serve_rag_pipeline always names the stack (the proxy's args.name) before
+    # starting the embedding server.
+    fields = dict(name="ragtest", port="8080", model_args=Namespace(port="8081"), dryrun=dryrun, engine="podman")
+    fields.update(overrides)
+    args = Namespace(**fields)
     return LlamaCppPlugin()._start_rag_embedding_server(args), args
 
 
@@ -92,3 +96,28 @@ def test_dryrun_never_waits_or_cleans_up(started_embedder, monkeypatch):
     _start(monkeypatch, dryrun=True)
 
     assert started_embedder == []
+
+
+@pytest.mark.parametrize(
+    "overrides, expected",
+    [
+        # explicit --name: role-suffixed off the stack base, not off the model
+        # container's already role-qualified name
+        ({}, "ragtest-embedding"),
+        ({"name": "ramalama-AbCdEf1234", "rag_stack_generated": True}, "ramalama-embedding-AbCdEf1234"),
+        ({"name": "ramalama-AbCdEf1234", "rag_stack_generated": False}, "ramalama-AbCdEf1234-embedding"),
+    ],
+)
+def test_embedder_is_named_from_the_stack_base(overrides, expected, started_embedder, monkeypatch):
+    names = []
+
+    def build(*a, **k):
+        names.append(k.get("name"))
+        return Namespace(name=k.get("name"), port="8082", pull="missing")
+
+    monkeypatch.setattr(handler, "_build_serve_args", build)
+
+    (embed_serve_args, _), args = _start(monkeypatch, dryrun=True, **overrides)
+
+    assert names == [expected]
+    assert args.embed_url == f"http://{expected}:8082"
