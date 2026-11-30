@@ -557,13 +557,11 @@ class TestContainerChatCleanup:
         assert stopped == [("ramalama-abc", True), ("ramalama-rag", True)]
 
     def test_sigterm_stops_container_and_exits_143(self, monkeypatch):
-        import os
         import signal
-        import time
 
         def terminated(*_a, **_k):
-            os.kill(os.getpid(), signal.SIGTERM)
-            time.sleep(5)  # the handler interrupts this
+            # raise_signal runs the handler; os.kill would end the process on Windows
+            signal.raise_signal(signal.SIGTERM)
 
         before = signal.getsignal(signal.SIGTERM)
         model, args, process, stopped = self._run(monkeypatch, chat=terminated)
