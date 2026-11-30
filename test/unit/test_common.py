@@ -1130,7 +1130,9 @@ class TestAppleHvGpuWarning:
         from ramalama import config as config_mod
 
         monkeypatch.setattr(config_mod.sys, "platform", "darwin")
-        monkeypatch.setattr(config_mod, "get_default_engine", lambda: "podman")
+        # The engine field's default_factory holds the real get_default_engine, so patch what it reads.
+        monkeypatch.setattr(config_mod, "in_toolbox", lambda: False)
+        monkeypatch.setattr(config_mod, "available", lambda cmd: cmd == "podman")
 
         def fake_run_cmd(cmd, *args, **kwargs):
             out = "podman version 6.1.3" if "--version" in cmd else _json.dumps([self.MACHINE])
