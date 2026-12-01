@@ -1130,6 +1130,8 @@ class TestAppleHvGpuWarning:
         from ramalama import config as config_mod
 
         monkeypatch.setattr(config_mod.sys, "platform", "darwin")
+        # Ignore the developer's own ramalama.conf, which could set another engine.
+        monkeypatch.setattr(config_mod, "load_file_config", lambda: {})
         # The engine field's default_factory holds the real get_default_engine, so patch what it reads.
         monkeypatch.setattr(config_mod, "in_toolbox", lambda: False)
         monkeypatch.setattr(config_mod, "available", lambda cmd: cmd == "podman")
