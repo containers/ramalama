@@ -44,19 +44,15 @@ class HttpClient:
         if response_bytes is not None:
             response_bytes.append(self.response.read())
         else:
-            out = File()
-            try:
-                if not out.open(output_file_partial, "ab"):
-                    raise IOError("Failed to open file")
-
+            # The file is unlocked and closed when the block ends, before the rename below.
+            with File() as out:
+                out.open(output_file_partial, "ab")
                 if out.lock():
                     raise IOError("Failed to exclusively lock file")
 
                 self.now_downloaded = 0
                 self.start_time = time.time()
                 self.perform_download(out.file, show_progress)
-            finally:
-                del out  # Ensure file is closed before rename
 
             self.verify_download_size(output_file_partial)
 
