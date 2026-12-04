@@ -1329,6 +1329,14 @@ def _rm_oci_model(model, args) -> bool:
         return False
 
 
+def error_message(e: Exception | str) -> str:
+    # str() of a KeyError gives the repr of its argument, so the message comes back
+    # wrapped in quotes. Use the argument itself so quotes inside the message are kept.
+    if isinstance(e, KeyError) and len(e.args) == 1:
+        return str(e.args[0])
+    return str(e)
+
+
 def _rm_model(models, args):
     exceptions = []
     shortnames = get_shortnames()
@@ -1351,7 +1359,7 @@ def _rm_model(models, args):
 
     if len(exceptions) > 0:
         for exception in exceptions[1:]:
-            perror("Error: " + str(exception).strip("'\""))
+            perror("Error: " + error_message(exception))
         raise exceptions[0]
 
 
@@ -1415,7 +1423,7 @@ def main() -> None:
                 logger.exception(e)
         except Exception:
             pass
-        perror("Error: " + str(e).strip("'\""))
+        perror("Error: " + error_message(e))
         sys.exit(exit_code)
 
     parser: ArgumentParserWithDefaults
