@@ -1,3 +1,4 @@
+import errno
 import json
 import sys
 from argparse import Namespace
@@ -10,6 +11,7 @@ from ramalama.cli import (
     ParsedGenerateInput,
     _normalize_engine_args,
     daemon_start_cli,
+    error_message,
     get_parser,
     info_cli,
     parse_generate_option,
@@ -193,6 +195,34 @@ def test_main_doesnt_crash_on_exc(monkeypatch, exc_type):
     with pytest.raises(SystemExit):
         with mock.patch("ramalama.cli.inspect_cli", side_effect=exc_type):
             main()
+
+
+@pytest.mark.parametrize(
+    "exc, expected",
+    [
+        (KeyError("plain message"), "plain message"),
+        (KeyError("'bogus' is not a known shortname"), "'bogus' is not a known shortname"),
+        (KeyError("model 'bogus'"), "model 'bogus'"),
+        (FileNotFoundError("No such file: '/no/such/model.gguf'"), "No such file: '/no/such/model.gguf'"),
+        (ValueError("Unknown runtime: 'foo'"), "Unknown runtime: 'foo'"),
+        ("No GGUF model found for 'bogus'", "No GGUF model found for 'bogus'"),
+    ],
+)
+def test_error_message_keeps_quotes(exc, expected):
+    assert error_message(exc) == expected
+
+
+def test_main_error_keeps_quotes(monkeypatch, capsys):
+    from ramalama.cli import main
+
+    monkeypatch.setattr(sys, "argv", ["ramalama", "inspect", "bogus"])
+    err = KeyError("'bogus' is not a known shortname and no transport was specified.")
+    with mock.patch("ramalama.cli.inspect_cli", side_effect=err):
+        with pytest.raises(SystemExit) as exc_info:
+            main()
+
+    assert exc_info.value.code == errno.EINVAL
+    assert "Error: 'bogus' is not a known shortname and no transport was specified.\n" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
