@@ -316,9 +316,27 @@ configure_common_flags() {
   esac
 }
 
+# The shallow clone makes llama.cpp derive build number 1, so its UI asset
+# download requests the nonexistent "b1" and falls back to "latest", which may
+# not match the pinned source. Use the commit's bNNNN release tag instead.
+set_llama_ui_version() {
+  if [[ -n "${HF_UI_VERSION:-}" ]]; then
+    return
+  fi
+  local head_sha ui_tag
+  head_sha="$(git rev-parse HEAD)"
+  ui_tag="$(git ls-remote --tags origin 'refs/tags/b*' 2>/dev/null |
+    awk -v sha="$head_sha" '$1 == sha && $2 ~ /^refs\/tags\/b[0-9]+$/ { sub("refs/tags/", "", $2); print $2; exit }' ||
+    true)"
+  if [[ -n "$ui_tag" ]]; then
+    export HF_UI_VERSION="$ui_tag"
+  fi
+}
+
 clone_and_build_llama_cpp() {
   local llama_cpp_commit="${LLAMA_CPP_PULL_REF:-$DEFAULT_LLAMA_CPP_COMMIT}"
   git_clone_specific_commit "${LLAMA_CPP_REPO:-https://github.com/ggml-org/llama.cpp}" "$llama_cpp_commit"
+  set_llama_ui_version
   cmake_steps "${common_flags[@]}"
   cd ..
   if [[ "${RAMALAMA_IMAGE_BUILD_DEBUG_MODE:-}" != y ]]; then
