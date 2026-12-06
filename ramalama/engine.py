@@ -481,7 +481,7 @@ def stop_container(args, name: str, remove: bool = False):
         conman_args = [*engine_cmd(conman), "stop", "-t=0"]
         if args.ignore:
             if conman == "podman":
-                conman_args += ["--ignore", str(args.ignore)]
+                conman_args += ["--ignore"]
             else:
                 ignore_stderr = True
 
