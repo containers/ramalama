@@ -24,13 +24,20 @@ FROM quay.io/fedora/fedora:44 AS builder
 ARG OPENVINO_VERSION_MAJOR
 ARG OPENVINO_VERSION_FULL
 
-# Install OpenVINO from upstream tarball
-RUN dnf install -y wget tar gzip && \
+# Install OpenVINO from upstream tarball. Upstream publishes no rhel8 build for
+# arm64, so aarch64 uses the ubuntu22 one (needs glibc >= 2.34, bundles TBB).
+# The arm64 build only ships the ARM CPU plugin: no GPU or NPU plugins.
+RUN case "$(uname -m)" in \
+        x86_64) ov_pkg=openvino_toolkit_rhel8_${OPENVINO_VERSION_FULL}_x86_64 ;; \
+        aarch64) ov_pkg=openvino_toolkit_ubuntu22_${OPENVINO_VERSION_FULL}_arm64 ;; \
+        *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac && \
+    dnf install -y wget tar gzip && \
     mkdir -p /opt/intel && \
-    wget -q https://storage.openvinotoolkit.org/repositories/openvino/packages/${OPENVINO_VERSION_MAJOR}/linux/openvino_toolkit_rhel8_${OPENVINO_VERSION_FULL}_x86_64.tgz && \
-    tar -xf openvino_toolkit_rhel8_${OPENVINO_VERSION_FULL}_x86_64.tgz && \
-    mv openvino_toolkit_rhel8_${OPENVINO_VERSION_FULL}_x86_64 /opt/intel/openvino && \
-    rm -f openvino_toolkit_rhel8_${OPENVINO_VERSION_FULL}_x86_64.tgz && \
+    wget -q https://storage.openvinotoolkit.org/repositories/openvino/packages/${OPENVINO_VERSION_MAJOR}/linux/${ov_pkg}.tgz && \
+    tar -xf ${ov_pkg}.tgz && \
+    mv ${ov_pkg} /opt/intel/openvino && \
+    rm -f ${ov_pkg}.tgz && \
     dnf -y clean all
 
 ENV OpenVINO_DIR=/opt/intel/openvino
@@ -43,9 +50,13 @@ RUN ./build_llama.sh openvino
 
 FROM quay.io/fedora/fedora:44
 
-# Copy OpenVINO runtime libraries and bundled TBB from builder
-COPY --from=builder /opt/intel/openvino/runtime/lib/intel64/ /usr/lib64/
-COPY --from=builder /opt/intel/openvino/runtime/3rdparty/tbb/lib/ /usr/lib64/
+# Copy OpenVINO runtime libraries and bundled TBB from builder. OpenVINO names
+# its library directory intel64 on x86_64 and aarch64 on arm64.
+RUN --mount=type=bind,from=builder,source=/opt/intel/openvino/runtime,target=/tmp/ov,relabel=private \
+    ov_libdir="$(uname -m)" && \
+    if [ "$ov_libdir" = x86_64 ]; then ov_libdir=intel64; fi && \
+    cp -a "/tmp/ov/lib/${ov_libdir}/." /usr/lib64/ && \
+    cp -a /tmp/ov/3rdparty/tbb/lib/. /usr/lib64/
 
 RUN --mount=type=bind,from=builder,source=/tmp/install,target=/tmp/install,relabel=private \
     cp -a /tmp/install/bin/ /usr/ && \
