@@ -169,7 +169,12 @@ dnf_install_runtime_deps() {
       oneapi-level-zero
     )
   elif [ "$containerfile" = "openvino" ]; then
-    runtime_pkgs+=(ocl-icd intel-opencl intel-npu-driver)
+    runtime_pkgs+=(ocl-icd)
+    # Intel GPU and NPU drivers are only packaged for x86_64; on aarch64
+    # OpenVINO runs on its ARM CPU plugin.
+    if [ "$uname_m" = "x86_64" ]; then
+      runtime_pkgs+=(intel-opencl intel-npu-driver)
+    fi
   elif [ "$containerfile" = "remoting" ]; then
     runtime_pkgs+=(libdrm)
     if [ "${RAMALAMA_IMAGE_BUILD_REMOTING_BACKEND:-}" == "vulkan" ]; then
