@@ -26,6 +26,7 @@ spec:
   - name: build-platforms
     value:
     - linux-d160-m4xlarge/amd64
+    - linux-d160-m4xlarge/arm64
   - name: dockerfile
     value: container-images/openvino/Containerfile
   pipelineRef:
