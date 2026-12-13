@@ -32,12 +32,28 @@ def huggingface_endpoint() -> str:
     return os.environ.get("HF_ENDPOINT", "").rstrip("/") or HuggingfaceRepository.REGISTRY_URL
 
 
+def huggingface_token_path() -> str:
+    """Return the token file path used by huggingface_hub (and `hf auth login`).
+
+    Resolution order matches huggingface_hub: HF_TOKEN_PATH, then $HF_HOME/token, where HF_HOME
+    defaults to $XDG_CACHE_HOME/huggingface and XDG_CACHE_HOME defaults to ~/.cache.
+    """
+    token_path = os.environ.get("HF_TOKEN_PATH")
+    if not token_path:
+        hf_home = os.environ.get("HF_HOME")
+        if not hf_home:
+            cache_home = os.environ.get("XDG_CACHE_HOME") or os.path.join("~", ".cache")
+            hf_home = os.path.join(cache_home, "huggingface")
+        token_path = os.path.join(hf_home, "token")
+    return os.path.expanduser(os.path.expandvars(token_path))
+
+
 def huggingface_token() -> str | None:
     """Return Hugging Face token from HF_TOKEN env var or cached token file, otherwise None"""
     if "HF_TOKEN" in os.environ:
         return os.environ["HF_TOKEN"].strip() or None
 
-    token_path = os.path.expanduser(os.path.join("~", ".cache", "huggingface", "token"))
+    token_path = huggingface_token_path()
     if os.path.exists(token_path):
         try:
             with open(token_path) as tokenfile:
