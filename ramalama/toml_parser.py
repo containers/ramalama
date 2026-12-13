@@ -55,9 +55,10 @@ class TOMLParser:
             return value[1:-1]
         if value.startswith("[") and value.endswith("]"):
             return [self._parse_value(v.strip()) for v in value[1:-1].split(",")]
-        if re.match(r'^\d+$', value):
+        # TOML allows an optional leading sign on integers and floats (e.g. ngl = -1)
+        if re.match(r'^[+-]?\d+$', value):
             return int(value)
-        if re.match(r'^\d+\.\d+$', value):
+        if re.match(r'^[+-]?\d+\.\d+$', value):
             return float(value)
         if value.lower() in {"true", "false"}:
             return value.lower() == "true"

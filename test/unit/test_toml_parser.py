@@ -193,3 +193,31 @@ def test_toml_parser_wrong_toml_entries(toml_error_string, expected_match):
     toml_parser = ramalama.toml_parser.TOMLParser()
     with pytest.raises(ValueError, match=expected_match):
         toml_parser.parse(toml_error_string)
+
+
+@pytest.mark.parametrize(
+    "toml, expected",
+    [
+        ("ngl = -1", {"ngl": -1}),
+        ("offset = +5", {"offset": 5}),
+        ("temp = -0.5", {"temp": -0.5}),
+        ("values = [-1, 2, -3]", {"values": [-1, 2, -3]}),
+    ],
+)
+def test_toml_parser_signed_numbers(toml, expected):
+    """
+    TOML allows a leading + or - on integers and floats. docs/ramalama.conf ships
+    "#ngl = -1" as the documented default, so uncommenting it must not fail.
+    """
+    toml_parser = ramalama.toml_parser.TOMLParser()
+    assert toml_parser.parse(toml) == expected
+
+
+def test_shipped_sample_config_ngl_default_parses():
+    """Uncommenting the documented "ngl = -1" default in the sample ramalama.conf must parse."""
+    toml = """
+    [ramalama.runtimes.llama_cpp]
+    ngl = -1
+    """
+    toml_parser = ramalama.toml_parser.TOMLParser()
+    assert toml_parser.parse(toml) == {"ramalama": {"runtimes": {"llama_cpp": {"ngl": -1}}}}
