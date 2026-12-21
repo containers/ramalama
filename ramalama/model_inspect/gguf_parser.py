@@ -57,6 +57,9 @@ class GGML_TYPE(IntEnum):
     GGML_TYPE_NVFP4 = (40,)
     GGML_TYPE_Q1_0 = (41,)
     GGML_TYPE_Q2_0 = (42,)
+    # ROCmFPX fork tensor types: https://github.com/charlie12345/ROCmFPX/blob/main/ggml/include/ggml.h
+    GGML_TYPE_Q4_0_ROCMFP4 = (100,)
+    GGML_TYPE_Q4_0_ROCMFP4_FAST = (101,)
 
 
 # Based on gguf_metadata_value_type in
