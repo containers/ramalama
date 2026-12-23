@@ -182,7 +182,9 @@ def file_uri_to_path(uri: str) -> str:
         p = Path(uri)
         return str(p)
     path = uri[5:]
-    if path[:3] == '///' or (path[:2] == '//' and path[2] in string.ascii_letters and path[3] == ':'):
+    if path[:3] == '///' or (
+        path[:2] == '//' and len(path) >= 4 and path[2] in string.ascii_letters and path[3] == ':'
+    ):
         # Remove empty authority
         path = path[2:]
     elif path[:12] == '//localhost/':
