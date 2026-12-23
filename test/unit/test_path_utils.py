@@ -22,7 +22,12 @@ def test_file_uri_to_path_passthrough_local_path():
 @pytest.mark.parametrize("uri", ["file://", "file://c", "file://ab"])
 def test_file_uri_to_path_short_authority_uris_do_not_crash(uri: str):
     # Regression test: short file:// URIs must not raise IndexError on drive-letter checks.
-    assert isinstance(file_uri_to_path(uri), str)
+    # On some Python/OS combinations (e.g. Windows Python 3.11), non-absolute paths raise ValueError.
+    try:
+        result = file_uri_to_path(uri)
+    except ValueError:
+        return
+    assert isinstance(result, str)
 
 
 @pytest.mark.parametrize("uri", ["file:relative/path", "file:missing.gguf"])
