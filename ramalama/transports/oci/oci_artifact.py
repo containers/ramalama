@@ -124,7 +124,9 @@ class OCIRegistryClient:
 
             if hash_algo == "sha256" and (actual_hash := hasher.hexdigest()) != expected_hash:
                 raise ValueError(f"Digest mismatch for {digest}: expected {expected_hash}, got {actual_hash}")
-        finally:
+
+            os.replace(temp_path, dest_path)
+        except BaseException:
             if temp_path is not None:
                 try:
                     os.remove(temp_path)
