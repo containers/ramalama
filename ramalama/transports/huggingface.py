@@ -36,16 +36,13 @@ def huggingface_token_path() -> str:
     """Return the token file path used by huggingface_hub (and `hf auth login`).
 
     Resolution order matches huggingface_hub: HF_TOKEN_PATH, then $HF_HOME/token, where HF_HOME
-    defaults to $XDG_CACHE_HOME/huggingface and XDG_CACHE_HOME defaults to ~/.cache.
+    defaults to $XDG_CACHE_HOME/huggingface and XDG_CACHE_HOME defaults to ~/.cache. A default only
+    applies when the variable is unset; a variable set to an empty string is used as is.
     """
-    token_path = os.environ.get("HF_TOKEN_PATH")
-    if not token_path:
-        hf_home = os.environ.get("HF_HOME")
-        if not hf_home:
-            cache_home = os.environ.get("XDG_CACHE_HOME") or os.path.join("~", ".cache")
-            hf_home = os.path.join(cache_home, "huggingface")
-        token_path = os.path.join(hf_home, "token")
-    return os.path.expanduser(os.path.expandvars(token_path))
+    default_cache = os.path.join(os.path.expanduser("~"), ".cache")
+    hf_home = os.getenv("HF_HOME", os.path.join(os.getenv("XDG_CACHE_HOME", default_cache), "huggingface"))
+    hf_home = os.path.expandvars(os.path.expanduser(hf_home))
+    return os.path.expandvars(os.path.expanduser(os.getenv("HF_TOKEN_PATH", os.path.join(hf_home, "token"))))
 
 
 def huggingface_token() -> str | None:

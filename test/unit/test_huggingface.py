@@ -2,7 +2,7 @@ import os
 import tempfile
 from unittest.mock import patch
 
-from ramalama.transports.huggingface import huggingface_endpoint, huggingface_token
+from ramalama.transports.huggingface import huggingface_endpoint, huggingface_token, huggingface_token_path
 
 
 def test_huggingface_endpoint_default() -> None:
@@ -146,3 +146,17 @@ def test_huggingface_token_default_location() -> None:
             for var in ("HF_TOKEN", "HF_HOME", "HF_TOKEN_PATH", "XDG_CACHE_HOME"):
                 os.environ.pop(var, None)
             assert huggingface_token() == "hf_default_token"
+
+
+def test_huggingface_token_path_expands_nested_variables() -> None:
+    # HF_HOME is expanded before the token path is built from it, as in huggingface_hub
+    with patch.dict(os.environ, {"HF_HOME": "$CACHE_ROOT", "CACHE_ROOT": "$HOME/hf", "HOME": "/home/user"}):
+        os.environ.pop("HF_TOKEN_PATH", None)
+        assert huggingface_token_path() == "/home/user/hf/token"
+
+
+def test_huggingface_token_path_keeps_empty_values() -> None:
+    # huggingface_hub applies its defaults only when a variable is unset
+    with patch.dict(os.environ, {"HF_HOME": ""}):
+        os.environ.pop("HF_TOKEN_PATH", None)
+        assert huggingface_token_path() == "token"
